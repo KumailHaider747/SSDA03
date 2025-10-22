@@ -12,8 +12,8 @@ public class AppUser {
     @NotBlank
     private String username;
 
-    // VULNERABILITY(API3: Excessive Data Exposure): storing plaintext passwords for demo
-    // Students should hash with BCrypt and use proper credential storage.
+    // SECURITY FIX: Password field now stores BCrypt hashed passwords instead of plaintext
+    // This prevents password exposure and provides secure password storage
     @NotBlank
     private String password;
 
