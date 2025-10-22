@@ -83,4 +83,32 @@ public class DtoMapper {
                 .map(this::toAccountDto)
                 .collect(Collectors.toList());
     }
+
+    /**
+     * Converts AccountCreateDto to Account entity for creation.
+     * Sets ownerUserId server-side to prevent mass assignment.
+     */
+    public Account toAccount(AccountCreateDto accountCreateDto, Long ownerUserId) {
+        if (accountCreateDto == null) {
+            return null;
+        }
+        return Account.builder()
+                .iban(accountCreateDto.getIban())
+                .balance(accountCreateDto.getBalance())
+                .ownerUserId(ownerUserId) // Set server-side, not from client input
+                .build();
+    }
+
+    /**
+     * Updates an existing Account with data from AccountUpdateDto.
+     * Only updates allowed fields to prevent mass assignment.
+     */
+    public void updateAccountFromDto(Account account, AccountUpdateDto accountUpdateDto) {
+        if (account == null || accountUpdateDto == null) {
+            return;
+        }
+        // Only update allowed fields
+        account.setIban(accountUpdateDto.getIban());
+        // Note: id, ownerUserId, and balance are not updated to prevent mass assignment
+    }
 }
