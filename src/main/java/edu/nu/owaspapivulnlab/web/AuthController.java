@@ -6,7 +6,6 @@ import org.springframework.web.bind.annotation.*;
 import edu.nu.owaspapivulnlab.model.AppUser;
 import edu.nu.owaspapivulnlab.repo.AppUserRepository;
 import edu.nu.owaspapivulnlab.service.JwtService;
-import edu.nu.owaspapivulnlab.service.PasswordService;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -16,12 +15,10 @@ import java.util.Map;
 public class AuthController {
     private final AppUserRepository users;
     private final JwtService jwt;
-    private final PasswordService passwordService;
 
-    public AuthController(AppUserRepository users, JwtService jwt, PasswordService passwordService) {
+    public AuthController(AppUserRepository users, JwtService jwt) {
         this.users = users;
         this.jwt = jwt;
-        this.passwordService = passwordService;
     }
 
     public static class LoginReq {
@@ -59,10 +56,9 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginReq req) {
-        // SECURITY FIX: Use BCrypt password verification instead of plaintext comparison
-        // This prevents password exposure and provides secure authentication
+        // VULNERABILITY(API2: Broken Authentication): plaintext password check, no lockout/rate limit/MFA
         AppUser user = users.findByUsername(req.username()).orElse(null);
-        if (user != null && passwordService.verifyPassword(req.password(), user.getPassword())) {
+        if (user != null && user.getPassword().equals(req.password())) {
             Map<String, Object> claims = new HashMap<>();
             claims.put("role", user.getRole());
             claims.put("isAdmin", user.isAdmin()); // VULN: trusts client-side role later
