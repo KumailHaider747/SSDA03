@@ -7,9 +7,12 @@ import edu.nu.owaspapivulnlab.model.Account;
 import edu.nu.owaspapivulnlab.model.AppUser;
 import edu.nu.owaspapivulnlab.repo.AccountRepository;
 import edu.nu.owaspapivulnlab.repo.AppUserRepository;
+import edu.nu.owaspapivulnlab.dto.AccountDto;
+import edu.nu.owaspapivulnlab.dto.DtoMapper;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -18,10 +21,12 @@ public class AccountController {
 
     private final AccountRepository accounts;
     private final AppUserRepository users;
+    private final DtoMapper dtoMapper;
 
-    public AccountController(AccountRepository accounts, AppUserRepository users) {
+    public AccountController(AccountRepository accounts, AppUserRepository users, DtoMapper dtoMapper) {
         this.accounts = accounts;
         this.users = users;
+        this.dtoMapper = dtoMapper;
     }
 
     // VULNERABILITY(API1: BOLA) - no check whether account belongs to caller
@@ -44,10 +49,14 @@ public class AccountController {
         return ResponseEntity.ok(response);
     }
 
-    // Safe-ish helper to view my accounts (still leaks more than needed)
+    // SECURITY FIX: Now returns AccountDto list instead of Account entities to prevent sensitive field exposure
     @GetMapping("/mine")
-    public Object mine(Authentication auth) {
+    public List<AccountDto> mine(Authentication auth) {
         AppUser me = users.findByUsername(auth != null ? auth.getName() : "anonymous").orElse(null);
-        return me == null ? Collections.emptyList() : accounts.findByOwnerUserId(me.getId());
+        if (me == null) {
+            return Collections.emptyList();
+        }
+        List<Account> userAccounts = accounts.findByOwnerUserId(me.getId());
+        return dtoMapper.toAccountDtoList(userAccounts);
     }
 }
