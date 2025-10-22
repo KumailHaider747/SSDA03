@@ -1,5 +1,8 @@
 package edu.nu.owaspapivulnlab.web;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -9,6 +12,8 @@ import edu.nu.owaspapivulnlab.repo.AccountRepository;
 import edu.nu.owaspapivulnlab.repo.AppUserRepository;
 import edu.nu.owaspapivulnlab.exception.AuthorizationException;
 import edu.nu.owaspapivulnlab.exception.ResourceNotFoundException;
+import edu.nu.owaspapivulnlab.exception.ValidationException;
+import edu.nu.owaspapivulnlab.validation.ValidTransferAmount;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -45,23 +50,44 @@ public class AccountController {
 
     // SECURITY FIX: Resource ownership enforcement - users can only transfer from their own accounts
     @PostMapping("/{id}/transfer")
-    public ResponseEntity<?> transfer(@PathVariable Long id, @RequestParam Double amount, Authentication auth) {
+    public ResponseEntity<?> transfer(
+            @PathVariable @NotNull Long id, 
+            @RequestParam @ValidTransferAmount Double amount, 
+            Authentication auth) {
+        
+        // SECURITY FIX: Additional validation for business logic
+        if (amount == null) {
+            throw new ValidationException("Transfer amount cannot be null");
+        }
+        
         // SECURITY FIX: Map authenticated user identity to userId
         AppUser currentUser = users.findByUsername(auth.getName())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        
+
         // SECURITY FIX: Validate ownership before processing request
         Account account = accounts.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
         if (!account.getOwnerUserId().equals(currentUser.getId())) {
             throw new AuthorizationException("Access denied: You can only transfer from your own accounts");
         }
-        
-        account.setBalance(account.getBalance() - amount);
+
+        // SECURITY FIX: Validate sufficient balance
+        if (account.getBalance() < amount) {
+            throw new ValidationException("Insufficient balance. Available: " + account.getBalance() + ", Required: " + amount);
+        }
+
+        // SECURITY FIX: Validate account balance won't go negative
+        double newBalance = account.getBalance() - amount;
+        if (newBalance < 0) {
+            throw new ValidationException("Transfer would result in negative balance");
+        }
+
+        account.setBalance(newBalance);
         accounts.save(account);
         Map<String, Object> response = new HashMap<>();
         response.put("status", "ok");
         response.put("remaining", account.getBalance());
+        response.put("transferred", amount);
         return ResponseEntity.ok(response);
     }
 
