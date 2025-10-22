@@ -7,6 +7,8 @@ import edu.nu.owaspapivulnlab.model.Account;
 import edu.nu.owaspapivulnlab.model.AppUser;
 import edu.nu.owaspapivulnlab.repo.AccountRepository;
 import edu.nu.owaspapivulnlab.repo.AppUserRepository;
+import edu.nu.owaspapivulnlab.exception.AuthorizationException;
+import edu.nu.owaspapivulnlab.exception.ResourceNotFoundException;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -28,12 +30,14 @@ public class AccountController {
     @GetMapping("/{id}/balance")
     public Double balance(@PathVariable Long id, Authentication auth) {
         // SECURITY FIX: Map authenticated user identity to userId
-        AppUser currentUser = users.findByUsername(auth.getName()).orElseThrow(() -> new RuntimeException("User not found"));
+        AppUser currentUser = users.findByUsername(auth.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         
         // SECURITY FIX: Validate ownership before processing request
-        Account account = accounts.findById(id).orElseThrow(() -> new RuntimeException("Account not found"));
+        Account account = accounts.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
         if (!account.getOwnerUserId().equals(currentUser.getId())) {
-            throw new RuntimeException("Access denied: You can only access your own accounts");
+            throw new AuthorizationException("Access denied: You can only access your own accounts");
         }
         
         return account.getBalance();
@@ -43,12 +47,14 @@ public class AccountController {
     @PostMapping("/{id}/transfer")
     public ResponseEntity<?> transfer(@PathVariable Long id, @RequestParam Double amount, Authentication auth) {
         // SECURITY FIX: Map authenticated user identity to userId
-        AppUser currentUser = users.findByUsername(auth.getName()).orElseThrow(() -> new RuntimeException("User not found"));
+        AppUser currentUser = users.findByUsername(auth.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         
         // SECURITY FIX: Validate ownership before processing request
-        Account account = accounts.findById(id).orElseThrow(() -> new RuntimeException("Account not found"));
+        Account account = accounts.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
         if (!account.getOwnerUserId().equals(currentUser.getId())) {
-            throw new RuntimeException("Access denied: You can only transfer from your own accounts");
+            throw new AuthorizationException("Access denied: You can only transfer from your own accounts");
         }
         
         account.setBalance(account.getBalance() - amount);

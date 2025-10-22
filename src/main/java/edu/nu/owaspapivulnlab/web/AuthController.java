@@ -7,6 +7,7 @@ import edu.nu.owaspapivulnlab.model.AppUser;
 import edu.nu.owaspapivulnlab.repo.AppUserRepository;
 import edu.nu.owaspapivulnlab.service.JwtService;
 import edu.nu.owaspapivulnlab.service.PasswordService;
+import edu.nu.owaspapivulnlab.exception.AuthenticationException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -69,8 +70,8 @@ public class AuthController {
             String token = jwt.issue(user.getUsername(), claims);
             return ResponseEntity.ok(new TokenRes(token));
         }
-        Map<String, String> error = new HashMap<>();
-        error.put("error", "invalid credentials");
-        return ResponseEntity.status(401).body(error);
+        
+        // SECURITY FIX: Use custom exception for secure error handling
+        throw new AuthenticationException("Invalid credentials");
     }
 }

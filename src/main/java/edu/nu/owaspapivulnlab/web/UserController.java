@@ -6,6 +6,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import edu.nu.owaspapivulnlab.model.AppUser;
 import edu.nu.owaspapivulnlab.repo.AppUserRepository;
+import edu.nu.owaspapivulnlab.exception.AuthorizationException;
+import edu.nu.owaspapivulnlab.exception.ResourceNotFoundException;
 
 import java.util.HashMap;
 import java.util.List;
@@ -24,14 +26,16 @@ public class UserController {
     @GetMapping("/{id}")
     public AppUser get(@PathVariable Long id, Authentication auth) {
         // SECURITY FIX: Map authenticated user identity to userId
-        AppUser currentUser = users.findByUsername(auth.getName()).orElseThrow(() -> new RuntimeException("User not found"));
+        AppUser currentUser = users.findByUsername(auth.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         
         // SECURITY FIX: Validate ownership before processing request
         if (!id.equals(currentUser.getId())) {
-            throw new RuntimeException("Access denied: You can only access your own profile");
+            throw new AuthorizationException("Access denied: You can only access your own profile");
         }
         
-        return users.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
+        return users.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
     // VULNERABILITY(API6: Mass Assignment) - binds role/isAdmin from client
@@ -56,11 +60,12 @@ public class UserController {
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id, Authentication auth) {
         // SECURITY FIX: Map authenticated user identity to userId
-        AppUser currentUser = users.findByUsername(auth.getName()).orElseThrow(() -> new RuntimeException("User not found"));
+        AppUser currentUser = users.findByUsername(auth.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         
         // SECURITY FIX: Validate ownership before processing request
         if (!id.equals(currentUser.getId())) {
-            throw new RuntimeException("Access denied: You can only delete your own profile");
+            throw new AuthorizationException("Access denied: You can only delete your own profile");
         }
         
         users.deleteById(id);
