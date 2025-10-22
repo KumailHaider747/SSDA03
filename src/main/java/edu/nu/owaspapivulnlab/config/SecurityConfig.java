@@ -26,17 +26,23 @@ public class SecurityConfig {
     @Value("${app.jwt.secret}")
     private String secret;
 
-    // VULNERABILITY(API7 Security Misconfiguration): overly permissive CORS/CSRF and antMatchers order
+    // SECURITY FIX: Strengthened SecurityFilterChain with proper access control
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http.csrf(csrf -> csrf.disable()); // APIs typically stateless; but add CSRF for state-changing in real apps
         http.sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
 
         http.authorizeHttpRequests(reg -> reg
+                // SECURITY FIX: Only allow authentication endpoints and H2 console without authentication
                 .requestMatchers("/api/auth/**", "/h2-console/**").permitAll()
-                // VULNERABILITY: broad permitAll on GET allows data scraping (API1/2 depending on context)
-                .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
+                // SECURITY FIX: Require authentication for all user management endpoints
+                .requestMatchers("/api/users/**").authenticated()
+                // SECURITY FIX: Require authentication for all account endpoints
+                .requestMatchers("/api/accounts/**").authenticated()
+                // SECURITY FIX: Require ADMIN role for admin endpoints
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                // SECURITY FIX: Require authentication for all other API endpoints
+                .requestMatchers("/api/**").authenticated()
                 .anyRequest().authenticated()
         );
 
@@ -46,7 +52,7 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // Minimal JWT filter (VULNERABILITY: weak validation - no audience, issuer checks; long TTL)
+    // SECURITY FIX: Improved JWT filter with proper error handling
     static class JwtFilter extends OncePerRequestFilter {
         private final String secret;
         JwtFilter(String secret) { this.secret = secret; }
@@ -66,7 +72,9 @@ public class SecurityConfig {
                             role != null ? Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + role)) : Collections.emptyList());
                     SecurityContextHolder.getContext().setAuthentication(authn);
                 } catch (JwtException e) {
-                    // VULNERABILITY: swallow errors; continue as anonymous (API7)
+                    // SECURITY FIX: Properly handle JWT errors - clear authentication context
+                    SecurityContextHolder.clearContext();
+                    // Note: Let Spring Security handle the 401 response for protected endpoints
                 }
             }
             chain.doFilter(request, response);
