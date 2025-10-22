@@ -2,6 +2,7 @@ package edu.nu.owaspapivulnlab.web;
 
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import edu.nu.owaspapivulnlab.model.AppUser;
 import edu.nu.owaspapivulnlab.repo.AppUserRepository;
@@ -19,9 +20,17 @@ public class UserController {
         this.users = users;
     }
 
-    // VULNERABILITY(API1: BOLA/IDOR) - no ownership check, any authenticated OR anonymous GET (due to SecurityConfig) can fetch any user
+    // SECURITY FIX: Resource ownership enforcement - users can only access their own profile
     @GetMapping("/{id}")
-    public AppUser get(@PathVariable Long id) {
+    public AppUser get(@PathVariable Long id, Authentication auth) {
+        // SECURITY FIX: Map authenticated user identity to userId
+        AppUser currentUser = users.findByUsername(auth.getName()).orElseThrow(() -> new RuntimeException("User not found"));
+        
+        // SECURITY FIX: Validate ownership before processing request
+        if (!id.equals(currentUser.getId())) {
+            throw new RuntimeException("Access denied: You can only access your own profile");
+        }
+        
         return users.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
     }
 
@@ -43,9 +52,17 @@ public class UserController {
         return users.findAll();
     }
 
-    // VULNERABILITY(API5: Broken Function Level Authorization) - allows regular users to delete anyone
+    // SECURITY FIX: Resource ownership enforcement - users can only delete their own profile
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> delete(@PathVariable Long id) {
+    public ResponseEntity<?> delete(@PathVariable Long id, Authentication auth) {
+        // SECURITY FIX: Map authenticated user identity to userId
+        AppUser currentUser = users.findByUsername(auth.getName()).orElseThrow(() -> new RuntimeException("User not found"));
+        
+        // SECURITY FIX: Validate ownership before processing request
+        if (!id.equals(currentUser.getId())) {
+            throw new RuntimeException("Access denied: You can only delete your own profile");
+        }
+        
         users.deleteById(id);
         Map<String, String> response = new HashMap<>();
         response.put("status", "deleted");
