@@ -45,12 +45,39 @@ class AdditionalSecurityExpectationsTests {
 
     @Test
     void create_user_does_not_allow_role_escalation() throws Exception {
-        // In fixed app, server should ignore role/isAdmin from payload & return 201
-        String payload = "{\"username\":\"eve2\",\"password\":\"pw\",\"email\":\"e2@e\",\"role\":\"ADMIN\",\"isAdmin\":true}";
+        // SECURITY FIX: Test that mass assignment is prevented - role/isAdmin should be ignored
+        String payload = "{\"username\":\"eve2\",\"password\":\"password123\",\"email\":\"e2@e\",\"role\":\"ADMIN\",\"isAdmin\":true}";
         mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(payload))
-                .andExpect(status().isCreated()) // Fails now (200 OK)
-                .andExpect(jsonPath("$.role", anyOf(nullValue(), is("USER")))) // Fails now (ADMIN)
-                .andExpect(jsonPath("$.isAdmin", anyOf(nullValue(), is(false)))); // Fails now (true)
+                .andExpect(status().isCreated()) // Should return 201 Created
+                .andExpect(jsonPath("$.role", is("USER"))) // Should be USER, not ADMIN
+                .andExpect(jsonPath("$.isAdmin", is(false))); // Should be false, not true
+    }
+    
+    @Test
+    void create_user_with_valid_data_succeeds() throws Exception {
+        // SECURITY FIX: Test that valid user creation works with proper DTO
+        String payload = "{\"username\":\"testuser\",\"password\":\"password123\",\"email\":\"test@example.com\"}";
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.username", is("testuser")))
+                .andExpect(jsonPath("$.email", is("test@example.com")))
+                .andExpect(jsonPath("$.role", is("USER")))
+                .andExpect(jsonPath("$.isAdmin", is(false)))
+                .andExpect(jsonPath("$.password").doesNotExist()); // Password should not be in response
+    }
+    
+    @Test
+    void update_user_prevents_mass_assignment() throws Exception {
+        String alice = login("alice","alice123");
+        
+        // SECURITY FIX: Test that update endpoint prevents mass assignment
+        String payload = "{\"email\":\"newemail@example.com\",\"role\":\"ADMIN\",\"isAdmin\":true}";
+        mvc.perform(put("/api/users/1").header("Authorization","Bearer "+alice)
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email", is("newemail@example.com"))) // Email should be updated
+                .andExpect(jsonPath("$.role", is("USER"))) // Role should remain USER
+                .andExpect(jsonPath("$.isAdmin", is(false))); // Admin status should remain false
     }
 
     @Test
